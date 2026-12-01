@@ -2,10 +2,10 @@
 
 This repository contains the companion code for *AI Engineering with TypeScript: A Comprehensive Guide to Building AI Agents*. Each chapter has its own directory and can be run independently after cloning.
 
-## Branch Notes
+## Branches
 
-- **main branch**: Chinese comments (primary version, uses OpenAI SDK)
-- **en branch**: English comments (you are here)
+- **`main`**: English comments, kept up to date with the book (you are here)
+- **`main-cn`**: Chinese comments, no longer maintained since May 2026. Later fixes are only in `main`.
 
 ## Requirements
 
