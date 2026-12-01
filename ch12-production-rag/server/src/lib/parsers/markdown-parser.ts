@@ -16,7 +16,7 @@ export const markdownParser: DocumentParser = {
     if (frontmatterMatch) {
       content = raw.slice(frontmatterMatch[0].length);
       // Simple YAML frontmatter parse (key: value format only)
-      for (const line of frontmatterMatch[1]?.split('\n')) {
+      for (const line of frontmatterMatch[1]!.split('\n')) {
         const [key, ...valueParts] = line.split(':');
         if (key && valueParts.length > 0) {
           metadata[key.trim()] = valueParts.join(':').trim();

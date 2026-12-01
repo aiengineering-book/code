@@ -22,3 +22,5 @@ packages:
   - "ch23-production/**"
   - "full-project/**"
   - "packages/*"
+allowBuilds:
+  esbuild: set this to true or false

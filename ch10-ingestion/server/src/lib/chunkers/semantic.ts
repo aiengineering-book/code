@@ -17,65 +17,70 @@ export async function semanticChunk(
 ): Promise<TextChunk[]> {
   const { maxChunkSize = 1500, breakpointThreshold = 0.7 } = options;
 
-  // 1. Split into sentences (handles common punctuation)
-  const sentences = text
-    .split(/(?<=[.!?\n])\s*/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  // 1. Split into sentences. A sentence ends at . ! or ? followed by
+  //    whitespace, or at a line break, so "3.5" stays one token.
+  //    Each sentence keeps its position, so chunks can be cut from the
+  //    original text instead of being rebuilt from pieces.
+  const sentences: { text: string; start: number; end: number }[] = [];
+  let sentenceStart = 0;
+  for (const boundary of [...text.matchAll(/(?<=[.!?])\s+|\n+/g), null]) {
+    const sentenceEnd = boundary ? boundary.index : text.length;
+    const raw = text.slice(sentenceStart, sentenceEnd);
+    if (raw.trim()) {
+      const start = sentenceStart + raw.length - raw.trimStart().length;
+      sentences.push({ text: raw.trim(), start, end: start + raw.trim().length });
+    }
+    if (boundary) sentenceStart = boundary.index + boundary[0].length;
+  }
 
   if (sentences.length === 0) return [];
   if (sentences.length === 1) {
-    return [
-      { content: sentences[0]!, index: 0, startChar: 0, endChar: text.length },
-    ];
+    const only = sentences[0]!;
+    return [{ content: only.text, index: 0, startChar: only.start, endChar: only.end }];
   }
 
   // 2. Generate embeddings for all sentences
   console.log(
     `Semantic chunking: generating embeddings for ${sentences.length} sentences...`,
   );
-  const embeddings = await embedBatch(sentences);
+  const embeddings = await embedBatch(sentences.map((s) => s.text));
 
   // 3. Find breakpoints (adjacent sentences with low similarity)
-  const breakpoints: number[] = [];
+  const breakpoints = new Set<number>();
 
   for (let i = 0; i < sentences.length - 1; i++) {
     const sim = cosineSimilarity(
-      embeddings[i]?.embedding,
-      embeddings[i + 1]?.embedding,
+      embeddings[i]!.embedding,
+      embeddings[i + 1]!.embedding,
     );
 
     // Similarity below threshold = topic jump = breakpoint
     if (sim < breakpointThreshold) {
-      breakpoints.push(i + 1);
+      breakpoints.add(i + 1);
     }
   }
 
-  // 4. Group sentences into chunks at breakpoints
+  // 4. Group sentences into chunks at breakpoints, and before a chunk would
+  //    exceed maxChunkSize. Each chunk is the original text from its first
+  //    sentence to its last.
   const chunks: TextChunk[] = [];
-  let currentGroup: string[] = [];
-  let chunkIndex = 0;
-  let charOffset = 0;
+  let groupStart = 0; // index of the first sentence in the current chunk
 
-  for (let i = 0; i < sentences.length; i++) {
-    currentGroup.push(sentences[i]!);
-    const currentText = currentGroup.join(' ');
+  for (let i = 1; i <= sentences.length; i++) {
+    const isEnd = i === sentences.length;
+    const wouldBeTooLarge =
+      !isEnd && sentences[i]!.end - sentences[groupStart]!.start > maxChunkSize;
 
-    const isBreakpoint = breakpoints.includes(i + 1);
-    const isLastSentence = i === sentences.length - 1;
-    const isTooLarge = currentText.length > maxChunkSize;
-
-    if (isBreakpoint || isLastSentence || isTooLarge) {
-      if (currentText.trim()) {
-        chunks.push({
-          content: currentText.trim(),
-          index: chunkIndex++,
-          startChar: charOffset,
-          endChar: charOffset + currentText.length,
-        });
-      }
-      charOffset += currentText.length;
-      currentGroup = [];
+    if (isEnd || breakpoints.has(i) || wouldBeTooLarge) {
+      const startChar = sentences[groupStart]!.start;
+      const endChar = sentences[i - 1]!.end;
+      chunks.push({
+        content: text.slice(startChar, endChar),
+        index: chunks.length,
+        startChar,
+        endChar,
+      });
+      groupStart = i;
     }
   }
 

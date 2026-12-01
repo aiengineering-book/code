@@ -10,63 +10,65 @@ export interface HierarchicalChunk extends TextChunk {
 
 /**
  * Hierarchical chunking: extracts Markdown section structure.
- * Falls back to paragraph chunking for unstructured documents.
+ * Text before the first heading becomes a section with an empty title, so a
+ * document without headings falls back to paragraph chunks.
  */
 export function hierarchicalChunk(text: string): HierarchicalChunk[] {
   const chunks: HierarchicalChunk[] = [];
-  const lines = text.split('\n');
 
-  let currentSection = '';
-  let currentSectionTitle = '';
+  // Every H1–H3 heading line starts a section
+  const headings = [...text.matchAll(/^#{1,3}[ \t]+(.+)$/gm)];
+  const sections = [
+    { title: '', start: 0, bodyStart: 0 },
+    ...headings.map((h) => ({
+      title: h[1]!.trim(),
+      start: h.index,
+      bodyStart: h.index + h[0].length,
+    })),
+  ];
+
   let chunkIndex = 0;
+  for (let i = 0; i < sections.length; i++) {
+    const { title, start, bodyStart } = sections[i]!;
+    const end = sections[i + 1]?.start ?? text.length;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
+    // The section chunk: heading plus body
+    const section = slice(text, start, end);
+    if (!section) continue;
+    const sectionIdx = chunkIndex++;
+    chunks.push({ ...section, index: sectionIdx, level: 'section', sectionTitle: title });
 
-    // Detect Markdown headings (H1–H3)
-    const headingMatch = line.match(/^(#{1,3})\s+(.+)/);
-
-    if (headingMatch || i === lines.length - 1) {
-      // Save the current section
-      if (currentSection.trim()) {
-        const sectionChunk: HierarchicalChunk = {
-          content: currentSection.trim(),
-          index: chunkIndex,
-          startChar: 0,
-          endChar: currentSection.length,
-          level: 'section',
-          sectionTitle: currentSectionTitle,
-        };
-        chunks.push(sectionChunk);
-        const sectionIdx = chunkIndex;
-        chunkIndex++;
-
-        // Split the section into paragraphs
-        const paragraphs = currentSection.trim().split(/\n\n+/);
-        for (const para of paragraphs) {
-          if (para.trim() && para.trim() !== currentSectionTitle) {
-            chunks.push({
-              content: para.trim(),
-              index: chunkIndex++,
-              startChar: 0,
-              endChar: para.length,
-              level: 'paragraph',
-              parentIndex: sectionIdx,
-              sectionTitle: currentSectionTitle,
-            });
-          }
-        }
+    // Paragraph chunks: the body after the heading, split on blank lines
+    const pushParagraph = (from: number, to: number) => {
+      const para = slice(text, from, to);
+      if (para) {
+        chunks.push({
+          ...para,
+          index: chunkIndex++,
+          level: 'paragraph',
+          parentIndex: sectionIdx,
+          sectionTitle: title,
+        });
       }
+    };
 
-      // Start a new section
-      if (headingMatch) {
-        currentSectionTitle = headingMatch[2] ?? '';
-        currentSection = `${line}\n`;
-      }
-    } else {
-      currentSection += `${line}\n`;
+    let paraStart = bodyStart;
+    for (const gap of text.slice(bodyStart, end).matchAll(/\n\n+/g)) {
+      pushParagraph(paraStart, bodyStart + gap.index);
+      paraStart = bodyStart + gap.index + gap[0].length;
     }
+    pushParagraph(paraStart, end);
   }
 
   return chunks;
+}
+
+// Trimmed text between two offsets, with offsets that point at the trimmed
+// text, so that text.slice(startChar, endChar) === content
+function slice(text: string, from: number, to: number) {
+  const raw = text.slice(from, to);
+  const content = raw.trim();
+  if (!content) return null;
+  const startChar = from + raw.length - raw.trimStart().length;
+  return { content, startChar, endChar: startChar + content.length };
 }

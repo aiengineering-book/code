@@ -34,14 +34,7 @@ function splitRecursive(
 ): void {
   // Text short enough — it's one chunk
   if (text.length <= chunkSize) {
-    if (text.trim()) {
-      result.push({
-        content: text.trim(),
-        index: result.length,
-        startChar: startOffset,
-        endChar: startOffset + text.length,
-      });
-    }
+    pushChunk(result, text, startOffset);
     return;
   }
 
@@ -51,15 +44,7 @@ function splitRecursive(
   if (separator === undefined) {
     // Exhausted all separators — force split by size
     for (let i = 0; i < text.length; i += chunkSize - overlap) {
-      const chunk = text.slice(i, i + chunkSize).trim();
-      if (chunk) {
-        result.push({
-          content: chunk,
-          index: result.length,
-          startChar: startOffset + i,
-          endChar: startOffset + Math.min(i + chunkSize, text.length),
-        });
-      }
+      pushChunk(result, text.slice(i, i + chunkSize), startOffset + i);
     }
     return;
   }
@@ -68,11 +53,13 @@ function splitRecursive(
 
   let currentChunk = '';
   let currentStart = startOffset;
+  let partStart = startOffset; // where the current part begins in the original text
 
   for (const part of parts) {
     const candidate = currentChunk ? currentChunk + separator + part : part;
 
     if (candidate.length <= chunkSize) {
+      if (!currentChunk) currentStart = partStart;
       currentChunk = candidate;
     } else {
       // Current chunk is full — save and start a new one
@@ -88,30 +75,50 @@ function splitRecursive(
             result,
           );
         } else {
-          result.push({
-            content: currentChunk.trim(),
-            index: result.length,
-            startChar: currentStart,
-            endChar: currentStart + currentChunk.length,
-          });
+          pushChunk(result, currentChunk, currentStart);
         }
       }
 
-      // New chunk starts with the overlap from the previous chunk
-      const overlapText = currentChunk.slice(-overlap);
+      // New chunk starts with the overlap from the previous chunk.
+      // The overlap, the separator and the part are contiguous in the
+      // original text, so the new chunk starts `overlap` characters
+      // before the end of the previous one.
+      const overlapText = overlap > 0 ? currentChunk.slice(-overlap) : '';
+      currentStart = overlapText
+        ? currentStart + currentChunk.length - overlapText.length
+        : partStart;
       currentChunk = overlapText ? overlapText + separator + part : part;
-      currentStart += currentChunk.length - overlapText.length;
     }
+    partStart += part.length + separator.length;
   }
 
-  // Handle the final chunk
-  if (currentChunk.trim()) {
-    result.push({
-      content: currentChunk.trim(),
-      index: result.length,
-      startChar: currentStart,
-      endChar: currentStart + currentChunk.length,
-    });
+  // Handle the final chunk, which can also be too large once the overlap
+  // is added
+  if (currentChunk.length > chunkSize) {
+    splitRecursive(
+      currentChunk,
+      currentStart,
+      chunkSize,
+      overlap,
+      remainingSeparators,
+      result,
+    );
+  } else {
+    pushChunk(result, currentChunk, currentStart);
   }
+}
+
+// Trims the chunk and moves its offsets to match, so that
+// text.slice(startChar, endChar) === content
+function pushChunk(result: TextChunk[], raw: string, start: number): void {
+  const content = raw.trim();
+  if (!content) return;
+  const lead = raw.length - raw.trimStart().length;
+  result.push({
+    content,
+    index: result.length,
+    startChar: start + lead,
+    endChar: start + lead + content.length,
+  });
 }
 // #endbook

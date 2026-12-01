@@ -1,4 +1,3 @@
-// ch13-agent/server/src/lib/agent/agent-logger.ts
 // #book ch13-agent-logger
 // ch13-agent/server/src/lib/agent/agent-logger.ts
 import type { AgentStep } from './react-agent.js';

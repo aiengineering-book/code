@@ -1,6 +1,6 @@
 # Full-Stack AI Agents with TypeScript — Companion Code
 
-This repository contains the companion code for *Full-Stack AI Agents with TypeScript*. Each chapter has its own directory and can be run independently after cloning.
+This repository contains the companion code for *AI Engineering with TypeScript: A Comprehensive Guide to Building AI Agents*. Each chapter has its own directory and can be run independently after cloning.
 
 ## Branch Notes
 
