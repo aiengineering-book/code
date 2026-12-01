@@ -1,5 +1,11 @@
 # 《用TypeScript全栈开发AI智能体》配套代码
 
+> **⚠️ 本分支已停止更新 / This branch is no longer maintained**
+>
+> `main-cn`（中文注释）停留在 2026 年 5 月的版本，之后的修复都只进了英文版。请使用 [`main` 分支](https://github.com/aiengineering-book/code/tree/main)，代码相同，注释为英文。
+>
+> `main-cn` (Chinese comments) stopped in May 2026, and later fixes went only into the English version. Please use the [`main` branch](https://github.com/aiengineering-book/code/tree/main): the same code, with English comments.
+
 本仓库是《用TypeScript全栈开发AI智能体》一书的配套代码。每个章节对应一个独立目录，可直接 clone 后按章运行。
 
 ## 分支说明
